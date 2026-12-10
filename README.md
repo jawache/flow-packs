@@ -7,7 +7,7 @@ Packs of guardrails and breadcrumbs for [flow](https://github.com/jawache/flow) 
 | `docs` | `docs/` holds `user/` for people and `agent/` for agents, and the style of each | none required |
 | `fcis` | Functional core, imperative shell: pure code stays pure, and its coverage gates the commit | `files`, `homes`, `coverage`, `example` |
 | `git` | Conventional Commit headers, computed versions, no attribution, no gate skipped | `release` |
-| `justfile` | The justfile is the tool catalogue, and every recipe has a `[doc]`. A step that runs again somewhere else is a script in `tools/adhoc/`, with a recipe only if later issues run it again | `exempt` |
+| `justfile` | The justfile is the tool catalogue, and every recipe has a `[doc]`. A step that runs again somewhere else is a script in `tools/adhoc/`, with a recipe only if later issues run it again | `exempt`, `tools` |
 | `node` | A commit that moves a dependency says why, and carries the lockfile | none |
 | `secrets` | Env files committed encrypted, decrypted through one seam | none required |
 | `tdd` | Tests that test behaviour, and the suite gates the commit | `run` |
