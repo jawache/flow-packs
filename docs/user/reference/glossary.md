@@ -16,4 +16,4 @@ a line you send to a session from work's web pages: typed into the session with 
 
 ## main checkout
 
-the folder a repo was cloned into, where the work daemon merges each issue's branch into the base branch; an issue's worktree is not one
+the folder a repo was cloned into, where the work daemon merges each issue's branch into the base branch
