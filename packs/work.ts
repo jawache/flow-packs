@@ -122,9 +122,9 @@ const webLineWithoutCard: Check = async (ctx) => {
 
 // ── main has commits GitHub does not ──
 
-/** `base:` in `work.yml` when it is a plain branch name, which is safe to put in a command; `null` otherwise. */
+/** `base:` in `work.yml` when it is a plain branch name, a trailing `# comment` allowed, which is safe to put in a command; `null` otherwise. */
 function baseBranch(workYml: string): string | null {
-  const base = /^base:[ \t]*(\S+)[ \t]*$/m.exec(workYml)?.[1];
+  const base = /^base:[ \t]*(\S+)[ \t]*(?:#.*)?$/m.exec(workYml)?.[1];
   return base !== undefined && /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/.test(base) ? base : null;
 }
 
@@ -352,8 +352,8 @@ export const work = definePack("work", {
         // the page's examples
         inFolder(MAIN_DIRS, 1),
         inFolder(MAIN_DIRS, 3),
-        // a subfolder of the main checkout names the git dir by absolute path, twice
-        inFolder("/r/.git\n/r/.git\n", 2),
+        // a comment after `base:`, as this repo's own work.yml has
+        inFolder(MAIN_DIRS, 1, "base: main   # a comment\n"),
       ],
       pass: [
         // the page's examples: level, behind (nothing ahead), an issue's worktree
