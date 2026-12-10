@@ -95,13 +95,13 @@ describe("the packs", () => {
       expect(text, id).toContain(`\`${folder}/adhoc/\``);
       expect(text, id).toContain("after the next release");
       expect(text.toLowerCase(), id).not.toContain("more than once");
+      expect(text, id).toContain("Write no script for what you can do by reading files");
+      // The script comes first: when one is owed is said before when a command is run directly.
+      expect(text.indexOf("is a script in"), id).toBeGreaterThan(-1);
+      expect(text.indexOf("is a script in"), id).toBeLessThan(text.indexOf("Run a command directly"));
       // Every clause has an ID.
       for (const line of text.split("\n").filter((l) => l.startsWith("- "))) expect(line, id).toMatch(/^- `[A-Z]+-R[0-9]+`/);
     }
-    // The script comes first: when one is owed is said before when a command is run directly.
-    const session = said("justfile.orientation");
-    expect(session.indexOf("is a script in")).toBeGreaterThan(-1);
-    expect(session.indexOf("is a script in")).toBeLessThan(session.indexOf("Run a command directly"));
   });
 
   // THE DEFAULTS, proved in the same place and for the same reason. Two packs now have an arm that
