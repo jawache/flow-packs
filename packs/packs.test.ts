@@ -92,17 +92,15 @@ describe("the packs", () => {
     const said = sentence(loaded(loadConfig(defineConfig([pack(justfile, { exempt: [], ...(bound ? { tools: bound } : {}) })]))));
     for (const id of ["justfile.orientation", "justfile.toolsHome"]) {
       const text = said(id);
-      expect(text, id).toContain(`\`${folder}/adhoc/\``);
-      for (const sentence of [
+      for (const agreed of [
         `A step that runs again somewhere else, such as another worktree, staging, production or the release, is a script in \`${folder}/adhoc/\`.`,
         "Never retype it.",
         "It gets a recipe only if later issues will run it again, after the next release.",
         "Run a command directly only when it runs once, here.",
         "Write no script for what you can do by reading files.",
-      ]) expect(text, id).toContain(sentence);
+      ]) expect(text, id).toContain(agreed);
       expect(text.toLowerCase(), id).not.toContain("more than once");
       // The script comes first: when one is owed is said before when a command is run directly.
-      expect(text.indexOf("is a script in"), id).toBeGreaterThan(-1);
       expect(text.indexOf("is a script in"), id).toBeLessThan(text.indexOf("Run a command directly"));
       // Every clause has an ID.
       for (const line of text.split("\n").filter((l) => l.startsWith("- "))) expect(line, id).toMatch(/^- `[A-Z]+-R[0-9]+`/);
