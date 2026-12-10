@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest";
 import { docs } from "./docs.ts";
 import { fcis } from "./fcis.ts";
 import { git } from "./git.ts";
+import { justfile } from "./justfile.ts";
 import { secrets } from "./secrets.ts";
 import { typescript } from "./typescript.ts";
 import { work } from "./work.ts";
@@ -83,6 +84,24 @@ describe("the packs", () => {
       const spec = entry.spec as { message?: string; text?: string };
       expect(`${spec.message ?? ""}\n${spec.text ?? ""}`, entry.id).not.toContain("just ");
     }
+  });
+
+  // WHAT THE JUSTFILE PACK TELLS A SESSION about a step that must run again, held still in both of
+  // its breadcrumbs and in a repo that names its own tools folder (asim.dev binds `scripts`).
+  it.each([[undefined, "tools"], ["scripts", "scripts"]])("says when a step is an ad hoc script, a recipe or run directly, with tools %s", (bound, folder) => {
+    const said = sentence(loaded(loadConfig(defineConfig([pack(justfile, { exempt: [], ...(bound ? { tools: bound } : {}) })]))));
+    for (const id of ["justfile.orientation", "justfile.toolsHome"]) {
+      const text = said(id);
+      expect(text, id).toContain(`\`${folder}/adhoc/\``);
+      expect(text, id).toContain("after the next release");
+      expect(text.toLowerCase(), id).not.toContain("more than once");
+      // Every clause has an ID.
+      for (const line of text.split("\n").filter((l) => l.startsWith("- "))) expect(line, id).toMatch(/^- `[A-Z]+-R[0-9]+`/);
+    }
+    // The script comes first: when one is owed is said before when a command is run directly.
+    const session = said("justfile.orientation");
+    expect(session.indexOf("is a script in")).toBeGreaterThan(-1);
+    expect(session.indexOf("is a script in")).toBeLessThan(session.indexOf("Run a command directly"));
   });
 
   // THE DEFAULTS, proved in the same place and for the same reason. Two packs now have an arm that

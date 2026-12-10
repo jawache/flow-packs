@@ -126,39 +126,46 @@ export const justfile = definePack("justfile", (repo: Catalogue) => {
   /**
    * Without it, an agent discovers commands from package.json, from memory, or from a README that
    * has drifted — and reaches for a tool this repo does not have, or hand-runs the chain a recipe
-   * already spells correctly.
+   * already spells correctly, or retypes by hand a step that has to run again somewhere else.
+   * The line that says when a script is owed comes first, so running a command directly is only
+   * what is left once it is clear the step runs here, once.
    */
   orientation: breadcrumb()
     .at(session)
-    .description("Where the repo's tooling is catalogued, and when a command becomes a script.")
+    .description("Where the repo's tooling is catalogued, and when a step is an ad hoc script, a recipe or a command run directly.")
     .text(
       [
-        `Purpose. The justfile is this repo's tool catalogue: the single source of truth for the tooling you can confidently reach for. A recipe means: reach for this repeatedly, with confidence. The code behind a recipe is in \`${tools}/\`, and one-off scripts are there too.`,
+        `Purpose. The justfile is this repo's tool catalogue: the single source of truth for the tooling you can confidently reach for. A recipe means: reach for this repeatedly, with confidence. The code behind a recipe is in \`${tools}/\`, and an ad hoc script is in \`${tools}/adhoc/\`.`,
         "## Rules",
         "- `JST-R1` Run `just` first to see what you can do here. Do not discover commands from package.json or memory.",
-        `- \`JST-R2\` Run a one-off command or chain directly. If you run it more than once, make it a script in \`${tools}/\`.`,
+        `- \`JST-R2\` A step that runs again somewhere else, such as another worktree, staging, production or the release, is a script in \`${tools}/adhoc/\`.`,
+        "- `JST-R4` Never retype it.",
+        "- `JST-R5` It gets a recipe only if later issues will run it again, after the next release.",
+        "- `JST-R6` Run a command directly only when it runs once, here.",
+        "- `JST-R7` Write no script for what you can do by reading files.",
         "- `JST-R3` If a service offers a CLI, prefer it over an MCP.",
         "  why: A command is recorded, guardable and reproducible.",
       ].join("\n"),
     ),
 
   /**
-   * Without it, everything in the tools folder is treated the same way: one-shots get promoted
-   * into the catalogue until `just --list` is noise, or a genuinely repeatable tool is left with
-   * no recipe pointing at it and nobody finds it again.
+   * Without it, everything in the tools folder is treated the same way: an ad hoc script is
+   * promoted into the catalogue until `just --list` is noise, or a genuinely repeatable tool is
+   * left with no recipe pointing at it and nobody finds it again.
    */
   toolsHome: breadcrumb()
     .at(fileChange)
     .on(`${tools}/**`)
-    .description(`The fork every file in ${tools}/ faces — catalogue entry, or one-shot.`)
+    .description(`The fork every file in ${tools}/ faces — an ad hoc script in ${tools}/adhoc/, or one a recipe points at.`)
     .text(
       [
-        `Purpose. You are writing into \`${tools}/\`, the implementation layer, not the catalogue. A one-off here is a script such as a migration, a backfill, a seed, a release's data step or a workflow step.`,
+        `Purpose. You are writing into \`${tools}/\`, the implementation layer, not the catalogue. The code behind a recipe is here, and an ad hoc script, such as a migration, a backfill, a seed or a workflow step, is in \`${tools}/adhoc/\`.`,
         "## Rules",
-        "- `TLH-R1` If this script will be needed again in several future issues, propose a thin justfile recipe that points at it, with a [doc(\"…\")].",
+        `- \`TLH-R1\` A step that runs again somewhere else, such as another worktree, staging, production or the release, is a script in \`${tools}/adhoc/\`.`,
+        "- `TLH-R2` It gets a recipe only if later issues will run it again, after the next release. Then propose a thin justfile recipe that points at it, with a [doc(\"…\")].",
         `  why: A tool that exists only in \`${tools}/\` is undiscoverable.`,
-        "- `TLH-R2` Otherwise give it no recipe, even if it runs once on staging and once at the deploy.",
-        "  why: One-shots promoted into the catalogue are how `just --list` becomes noise and stops being trustworthy.",
+        "- `TLH-R3` Otherwise give it no recipe, even if it runs once on staging and once at the deploy.",
+        "  why: Ad hoc scripts promoted into the catalogue are how `just --list` becomes noise and stops being trustworthy.",
       ].join("\n"),
     ),
 
