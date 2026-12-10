@@ -1,9 +1,10 @@
 // packs/work.ts — the flow pack a repo driven by work binds.
 //
-// Three entries: a breadcrumb that tells every session how a driven repo works, the guardrail that
-// refuses the Playwright CLI's `close-all` and `kill-all`, which close every session's browsers, and
+// Four entries: a breadcrumb that tells every session how a driven repo works, the guardrail that
+// refuses the Playwright CLI's `close-all` and `kill-all`, which close every session's browsers,
 // a turn-end guardrail that holds a session's turn when a line from the web started it and no card
-// was raised. The daemon enforces none of them; a driven repo turns them on in its own flow.config.ts:
+// was raised, and a turn-end guardrail, `mainIsPushed`, that reminds a session in the main checkout
+// of base-branch commits GitHub does not have. The daemon enforces none of them; a driven repo turns them on in its own flow.config.ts:
 //
 //   import { work } from "@jawache/flow-packs/work";
 //   export default defineConfig([ …, pack(work) ]);
@@ -118,6 +119,56 @@ const webLineWithoutCard: Check = async (ctx) => {
   const ran = (ctx.turn ?? []).flatMap((action) => (action.did === "run" ? [action.command] : []));
   return turnIsHeld(startLine, rows, ran) ? ctx.fail(`issue ${issue}`) : ctx.ok();
 };
+
+// ── main has commits GitHub does not ──
+
+/** `base:` in `work.yml` when it is a plain branch name, a trailing `# comment` allowed, which is safe to put in a command; `null` otherwise. */
+function baseBranch(workYml: string): string | null {
+  const base = /^base:[ \t]*(\S+)[ \t]*(?:#.*)?$/m.exec(workYml)?.[1];
+  return base !== undefined && /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/.test(base) ? base : null;
+}
+
+/** Whether the folder is the main checkout: `git rev-parse --git-dir --git-common-dir` prints the same path twice. */
+function isMainCheckout(revParse: string): boolean {
+  const [gitDir, common] = revParse.trim().split("\n");
+  return gitDir !== undefined && gitDir !== "" && gitDir === common;
+}
+
+/** The detail of a hold, such as `main is 2 commits ahead of origin/main`. */
+const aheadDetail = (base: string, count: number): string => `${base} is ${count} ${count === 1 ? "commit" : "commits"} ahead of origin/${base}`;
+
+/**
+ * Reads the folder and two refs as they are, and never fetches: `base:` in `work.yml`, whether the
+ * folder is the main checkout, and how many commits the base branch has that `origin/<base>` has not.
+ * A folder with no `work.yml`, no git repo, a `base:` that is no plain branch name, or a base with no
+ * `origin/<base>` is handed back.
+ */
+const baseAheadOfOrigin: Check = async (ctx) => {
+  if (!ctx.actor.includes("main")) return ctx.ok();
+  if (!(await ctx.fs.exists("work.yml"))) return ctx.ok();
+  const base = baseBranch(await ctx.fs.read("work.yml"));
+  if (base === null) return ctx.ok();
+  const dirs = await ctx.exec("git rev-parse --git-dir --git-common-dir");
+  if (dirs.code !== 0 || !isMainCheckout(dirs.stdout)) return ctx.ok();
+  const ahead = await ctx.exec(`git rev-list --count origin/${base}..${base}`);
+  const count = ahead.code === 0 ? Number.parseInt(ahead.stdout.trim(), 10) : 0;
+  return count > 0 ? ctx.fail(aheadDetail(base, count)) : ctx.ok();
+};
+
+/** A case: the main session hands back in a folder whose `work.yml` is `workYml`, whose `git rev-parse` prints `dirs` and whose base is `ahead` commits ahead of origin. */
+const inFolder = (dirs: string, ahead: number | null, workYml: string | null = "base: main\n", actor = ["main"]) => ({
+  actions: [],
+  actor,
+  world: {
+    exec: {
+      "git rev-parse --git-dir --git-common-dir": dirs === "" ? { code: 128 } : { stdout: dirs },
+      "git rev-list --count origin/main..main": ahead === null ? { code: 128 } : { stdout: `${ahead}\n` },
+    },
+    ...(workYml === null ? {} : { fs: { "work.yml": workYml } }),
+  },
+});
+const MAIN_DIRS = ".git\n.git\n";
+const WORKTREE_DIRS = "/r/.git/worktrees/w\n/r/.git\n";
 
 const CONVERSATION = "00000000-0000-4000-8000-000000000001";
 
@@ -279,6 +330,46 @@ export const work = definePack("work", {
         // no WORK_SESSION, and an issue with no log
         { actions: [], actor: ["main"], world: { exec: { "printenv WORK_SESSION": { stdout: "" } } } },
         { actions: [], actor: ["main"], world: { exec: { "printenv WORK_SESSION": { stdout: "o/r#t-1\n" } } } },
+      ],
+    }),
+
+  /**
+   * Without it, a commit a session makes in the main checkout waits for the daemon's next merge to
+   * reach GitHub, and every worktree cut in between runs the older config and skills. It is a
+   * reminder and nothing more: it reads the folder and the two refs, never the turn, and pushes
+   * nothing. Held once for each turn: flow lets the session's next hand-back through.
+   */
+  mainIsPushed: guardrail()
+    .at(turnEnd)
+    .for(main)
+    .check(baseAheadOfOrigin)
+    .message(
+      "A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin` and the branch named below, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.",
+    )
+    .description("A main session's turn is held when its folder is the main checkout and the base branch in `work.yml` has a commit `origin/<base>` does not; the detail names the branch and the count.")
+    .test({
+      block: [
+        // the page's examples
+        inFolder(MAIN_DIRS, 1),
+        inFolder(MAIN_DIRS, 3),
+        // a comment after `base:`, as this repo's own work.yml has
+        inFolder(MAIN_DIRS, 1, "base: main   # a comment\n"),
+      ],
+      pass: [
+        // the page's examples: level, behind (nothing ahead), an issue's worktree
+        inFolder(MAIN_DIRS, 0),
+        inFolder(WORKTREE_DIRS, 1),
+        // a subagent's hand-back is never held
+        inFolder(MAIN_DIRS, 1, "base: main\n", ["subagent"]),
+        // no work.yml, no git repo, no origin/main to compare with
+        inFolder(MAIN_DIRS, 1, null),
+        inFolder("", 1),
+        inFolder(MAIN_DIRS, null),
+        // a base that is not a plain branch name is never put in a command
+        inFolder(MAIN_DIRS, 1, "base: 'main; touch pwned'\n"),
+        inFolder(MAIN_DIRS, 1, "base: $(touch pwned)\n"),
+        inFolder(MAIN_DIRS, 1, "base: --upload-pack=x\n"),
+        inFolder(MAIN_DIRS, 1, "name: x\n"),
       ],
     }),
 });

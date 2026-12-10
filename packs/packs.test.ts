@@ -193,3 +193,27 @@ describe("work.webLineGetsACard", () => {
     );
   });
 });
+
+describe("work.mainIsPushed", () => {
+  it("says the reference page's message, word for word", () => {
+    const said = sentence(loaded(loadConfig(defineConfig([pack(work)]))))("work.mainIsPushed");
+    expect(said).toBe(
+      "A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin` and the branch named below, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.",
+    );
+  });
+
+  // THE DETAIL of a hold is prose a case cannot see: a case reads only the verdict.
+  it("names the branch and the count in the detail of a hold", async () => {
+    const entry = loaded(loadConfig(defineConfig([pack(work)]))).find((e) => e.id === "work.mainIsPushed");
+    const check = (entry?.spec as { check: Check }).check;
+    const ctx: Pick<Ctx, "actor" | "fs" | "exec" | "ok" | "fail"> = {
+      actor: ["main"],
+      fs: { exists: async () => true, read: async () => "base: main\n" } as unknown as Ctx["fs"],
+      exec: (async (command: string) => (command === "git rev-list --count origin/main..main" ? { code: 0, stdout: "2\n", stderr: "" } : { code: 0, stdout: ".git\n.git\n", stderr: "" })) as unknown as Ctx["exec"],
+      ok: () => ({ ok: true }),
+      fail: (said) => (said === undefined ? { ok: false } : { ok: false, detail: said }),
+    };
+    const verdict = await check(ctx as Ctx);
+    expect(verdict.ok ? undefined : verdict.detail).toBe("main is 2 commits ahead of origin/main");
+  });
+});

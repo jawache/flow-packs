@@ -1,6 +1,7 @@
-// One call to a real program: flow's own turn-end hook, run against a transcript on disk. The rule's
-// cases hand it canned transcripts; only flow running proves that the transcript the rule finds by
-// the conversation id, and the turn flow reads from it, are the ones a real hand-back has.
+// One call to a real program: flow's own turn-end hook, run against a transcript on disk, and, for
+// `work.mainIsPushed`, against a real git clone. The rules' cases hand them canned transcripts and
+// canned git output; only flow running proves that the transcript the rule finds by the conversation
+// id, the turn flow reads from it, and what real git prints, are the ones a real hand-back has.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -14,17 +15,33 @@ const { CODEX_HOME: _codexHome, CLAUDE_CONFIG_DIR: _claudeConfigDir, ...cleanEnv
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
+/** Binds the `work` pack in `dir`, and links the package's node_modules so flow can load the config. */
+function bindWork(dir: string): void {
+  symlinkSync(join(PACKAGE, "node_modules"), join(dir, "node_modules"));
+  writeFileSync(
+    join(dir, "flow.config.ts"),
+    `import { defineConfig, pack } from "@jawache/flow";\nimport { work } from ${JSON.stringify(join(PACKAGE, "packs/work.ts"))};\nexport default defineConfig([pack(work)]);\n`,
+  );
+}
+
+/** flow's turn-end hook, run in `cwd` with `env` added to the clean one. */
+function stopHook(cwd: string, env: Record<string, string>, input: Record<string, unknown> = {}): { status: number | null; output: string } {
+  const ran = spawnSync("node", [join(PACKAGE, "node_modules/@jawache/flow/dist/flow.mjs"), "hook", "stop"], {
+    cwd,
+    encoding: "utf8",
+    env: { ...cleanEnv, ...env },
+    input: JSON.stringify({ session_id: CONVERSATION, cwd, hook_event_name: "Stop", stop_hook_active: false, ...input }),
+  });
+  return { status: ran.status, output: ran.stdout + ran.stderr };
+}
+
 /** A project whose log ends with a line from the web, and whose conversation's transcript is the one flow's hook is given: a turn that `line` started. */
 function handBackAfter(line: string, agent: "claude" | "codex" = "claude"): { status: number | null; output: string } {
   const root = mkdtempSync(join(tmpdir(), "work-turn-end-"));
   roots.push(root);
   const project = join(root, "project");
   mkdirSync(join(project, ".work/t-1"), { recursive: true });
-  symlinkSync(join(PACKAGE, "node_modules"), join(project, "node_modules"));
-  writeFileSync(
-    join(project, "flow.config.ts"),
-    `import { defineConfig, pack } from "@jawache/flow";\nimport { work } from ${JSON.stringify(join(PACKAGE, "packs/work.ts"))};\nexport default defineConfig([pack(work)]);\n`,
-  );
+  bindWork(project);
   writeFileSync(
     join(project, ".work/t-1/log.jsonl"),
     [
@@ -57,13 +74,7 @@ function handBackAfter(line: string, agent: "claude" | "codex" = "claude"): { st
         ];
   writeFileSync(transcript, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
   spawnSync("git", ["init", "-q", "."], { cwd: project });
-  const ran = spawnSync("node", [join(PACKAGE, "node_modules/@jawache/flow/dist/flow.mjs"), "hook", "stop"], {
-    cwd: project,
-    encoding: "utf8",
-    env: { ...cleanEnv, ...(agent === "claude" ? { CLAUDE_CONFIG_DIR: config } : { CODEX_HOME: config }), WORK_SESSION: "o/r#t-1" },
-    input: JSON.stringify({ session_id: CONVERSATION, transcript_path: transcript, cwd: project, hook_event_name: "Stop", stop_hook_active: false }),
-  });
-  return { status: ran.status, output: ran.stdout + ran.stderr };
+  return stopHook(project, { ...(agent === "claude" ? { CLAUDE_CONFIG_DIR: config } : { CODEX_HOME: config }), WORK_SESSION: "o/r#t-1" }, { transcript_path: transcript });
 }
 
 it("holds a turn a line from the web started, and hands back one a terminal line started, with the same log", () => {
@@ -80,4 +91,36 @@ it("holds a turn a line from the web started in a Codex transcript, found under 
   expect(held.status).toBe(2);
   expect(held.output).toContain("work.webLineGetsACard");
   expect(handBackAfter("Let me ask a question. Does it work?", "codex").status).toBe(0);
+});
+
+it("holds a hand-back in a clone one commit ahead of its origin, and hands one back in a worktree of it", () => {
+  const root = mkdtempSync(join(tmpdir(), "work-main-pushed-"));
+  roots.push(root);
+  const git = (cwd: string, ...args: string[]) => {
+    const ran = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8" });
+    if (ran.status !== 0) throw new Error(ran.stderr);
+  };
+  const origin = join(root, "origin.git");
+  const clone = join(root, "clone");
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  git(root, "clone", "-q", origin, clone);
+  writeFileSync(join(clone, "work.yml"), "base: main\n");
+  bindWork(clone);
+  git(clone, "add", "work.yml", "flow.config.ts");
+  git(clone, "commit", "-q", "-m", "first");
+  git(clone, "push", "-q", "origin", "HEAD:main");
+  git(clone, "fetch", "-q", "origin");
+  git(clone, "commit", "-q", "--allow-empty", "-m", "second");
+
+  const held = stopHook(clone, {});
+  expect(held.status).toBe(2);
+  expect(held.output).toContain("work.mainIsPushed");
+  expect(held.output).toContain("main is 1 commit ahead of origin/main");
+
+  const worktree = join(root, "worktree");
+  git(clone, "worktree", "add", "-q", "-b", "issue", worktree);
+  symlinkSync(join(PACKAGE, "node_modules"), join(worktree, "node_modules"));
+  const handedBack = stopHook(worktree, {});
+  expect(handedBack.status).toBe(0);
+  expect(handedBack.output).not.toContain("work.mainIsPushed");
 });

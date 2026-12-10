@@ -1,5 +1,5 @@
 ---
-summary: "the `work` pack: 2 guardrails · 1 breadcrumb · fires at: session · command · turn-end · takes no parameters"
+summary: "the `work` pack: 3 guardrails · 1 breadcrumb · fires at: session · command · turn-end · takes no parameters"
 ---
 
 # The `work` pack
@@ -27,6 +27,7 @@ export default defineConfig([pack(work)]);
 | [`work.orientation`](#workorientation) | breadcrumb | Tells each session how a repo driven by work works |
 | [`work.playwrightClosesOwnBrowser`](#workplaywrightclosesownbrowser) | guardrail | Refuses the Playwright CLI's `close-all` and `kill-all` |
 | [`work.webLineGetsACard`](#workweblinegetsacard) | guardrail | [Holds](./glossary.md#hold) a turn that a [line from the web](./glossary.md#line-from-the-web) started, when it ends with no question raised |
+| [`work.mainIsPushed`](#workmainispushed) | guardrail | [Holds](./glossary.md#hold) a turn in the [main checkout](./glossary.md#main-checkout) when the base branch has commits GitHub does not have, as a reminder |
 
 ## `work.orientation`
 
@@ -112,3 +113,45 @@ Each row is the line that started the turn, and the end of the issue's `log.json
 | `[web card 3] go` | an `fyi` after an `answer` with `by: line` | held |
 | a line you typed in the terminal | an `answer` with `by: line` | handed back |
 | `[work] /work plan work-3` | an `answer` with `by: line` | handed back |
+
+## `work.mainIsPushed`
+
+A guardrail. It reminds a session in the [main checkout](./glossary.md#main-checkout) that the base branch has commits GitHub does not have. Every worktree is cut from GitHub, so a new issue runs without them.
+
+- **Holds at** turn-end: the session is about to hand back.
+- **For** the main session only. A subagent's hand-back is never held.
+- **Reads** three things:
+  - `base:` in `work.yml`, for the base branch;
+  - git, for whether the session's folder is the main checkout;
+  - git, for the commits the base branch has and `origin/<base>` does not.
+
+### When it holds
+
+It holds the turn when both are true:
+
+1. The session's folder is the main checkout.
+2. The base branch has at least one commit that `origin/<base>` does not have.
+
+It holds once for each turn. flow lets the session's next hand-back through.
+
+It pushes nothing.
+
+### What the agent reads when held
+
+```text
+A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin` and the branch named below, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.
+```
+
+One line under it names the branch and the count, such as `main is 2 commits ahead of origin/main`.
+
+### Examples
+
+Each row is the session's folder and its base branch, `main`, when the main session hands back.
+
+| The session's folder | `main` and `origin/main` | Result |
+| --- | --- | --- |
+| the main checkout | `main` is 1 commit ahead | held |
+| the main checkout | `main` is 3 commits ahead, 2 of them older than the session | held |
+| the main checkout | level | handed back |
+| the main checkout | `main` is behind | handed back |
+| an issue's worktree | `main` is 1 commit ahead | handed back |
