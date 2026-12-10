@@ -193,3 +193,12 @@ describe("work.webLineGetsACard", () => {
     );
   });
 });
+
+describe("work.mainIsPushed", () => {
+  it("says the reference page's message, word for word", () => {
+    const said = sentence(loaded(loadConfig(defineConfig([pack(work)]))))("work.mainIsPushed");
+    expect(said).toBe(
+      "A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin` and the branch named below, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.",
+    );
+  });
+});

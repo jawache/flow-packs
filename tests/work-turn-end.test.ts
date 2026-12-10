@@ -81,3 +81,50 @@ it("holds a turn a line from the web started in a Codex transcript, found under 
   expect(held.output).toContain("work.webLineGetsACard");
   expect(handBackAfter("Let me ask a question. Does it work?", "codex").status).toBe(0);
 });
+
+/** flow's turn-end hook, run in `cwd` as a main session whose turn no line from the web started. */
+function handBackIn(cwd: string): { status: number | null; output: string } {
+  const ran = spawnSync("node", [join(PACKAGE, "node_modules/@jawache/flow/dist/flow.mjs"), "hook", "stop"], {
+    cwd,
+    encoding: "utf8",
+    env: { ...cleanEnv },
+    input: JSON.stringify({ session_id: CONVERSATION, cwd, hook_event_name: "Stop", stop_hook_active: false }),
+  });
+  return { status: ran.status, output: ran.stdout + ran.stderr };
+}
+
+it("holds a hand-back in a clone one commit ahead of its origin, and hands one back in a worktree of it", () => {
+  const root = mkdtempSync(join(tmpdir(), "work-main-pushed-"));
+  roots.push(root);
+  const git = (cwd: string, ...args: string[]) => {
+    const ran = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8" });
+    if (ran.status !== 0) throw new Error(ran.stderr);
+  };
+  const origin = join(root, "origin.git");
+  const clone = join(root, "clone");
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  git(root, "clone", "-q", origin, clone);
+  symlinkSync(join(PACKAGE, "node_modules"), join(clone, "node_modules"));
+  writeFileSync(join(clone, "work.yml"), "base: main\n");
+  writeFileSync(
+    join(clone, "flow.config.ts"),
+    `import { defineConfig, pack } from "@jawache/flow";\nimport { work } from ${JSON.stringify(join(PACKAGE, "packs/work.ts"))};\nexport default defineConfig([pack(work)]);\n`,
+  );
+  git(clone, "add", "work.yml", "flow.config.ts");
+  git(clone, "commit", "-q", "-m", "first");
+  git(clone, "push", "-q", "origin", "HEAD:main");
+  git(clone, "fetch", "-q", "origin");
+  git(clone, "commit", "-q", "--allow-empty", "-m", "second");
+
+  const held = handBackIn(clone);
+  expect(held.status).toBe(2);
+  expect(held.output).toContain("work.mainIsPushed");
+  expect(held.output).toContain("main is 1 commit ahead of origin/main");
+
+  const worktree = join(root, "worktree");
+  git(clone, "worktree", "add", "-q", "-b", "issue", worktree);
+  symlinkSync(join(PACKAGE, "node_modules"), join(worktree, "node_modules"));
+  const handedBack = handBackIn(worktree);
+  expect(handedBack.status).toBe(0);
+  expect(handedBack.output).not.toContain("work.mainIsPushed");
+});
