@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.5](https://github.com/jawache/flow-packs/compare/v0.1.4...v0.1.5) (2026-12-10)
+
+### Features
+
+* **work:** work.mainIsPushed reminds a session in the main checkout of unpushed commits (flow-packs-9/1) ([be2c55e](https://github.com/jawache/flow-packs/commit/be2c55ec2f6bfbd6872230beead9e8a4b95e80e3))
+
+### Bug Fixes
+
+* **config:** keep a waiting session's cache alive for 4 hours (work-172/1) ([1c32573](https://github.com/jawache/flow-packs/commit/1c325733828765ab9d20a03ec6245fbbfa81de45))
+* **work:** work.mainIsPushed reads a base: with a trailing comment; one Stop-hook runner in the test (flow-packs-9/1) ([bdafec1](https://github.com/jawache/flow-packs/commit/bdafec1efda0b2021b998ae881d6df466b8dafd7))
 ## [0.1.4](https://github.com/jawache/flow-packs/compare/v0.1.3...v0.1.4) (2026-11-27)
 
 ### Features
