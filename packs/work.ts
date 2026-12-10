@@ -143,7 +143,7 @@ const aheadDetail = (base: string, count: number): string => `${base} is ${count
  * A folder with no `work.yml`, no git repo, a `base:` that is no plain branch name, or a base with no
  * `origin/<base>` is handed back.
  */
-const mainBehindOrigin: Check = async (ctx) => {
+const baseAheadOfOrigin: Check = async (ctx) => {
   if (!ctx.actor.includes("main")) return ctx.ok();
   if (!(await ctx.fs.exists("work.yml"))) return ctx.ok();
   const base = baseBranch(await ctx.fs.read("work.yml"));
@@ -342,7 +342,7 @@ export const work = definePack("work", {
   mainIsPushed: guardrail()
     .at(turnEnd)
     .for(main)
-    .check(mainBehindOrigin)
+    .check(baseAheadOfOrigin)
     .message(
       "A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin` and the branch named below, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.",
     )
