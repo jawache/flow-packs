@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.6](https://github.com/jawache/flow-packs/compare/v0.1.5...v0.1.6) (2026-12-10)
+
+### Features
+
+* **justfile:** the pack says a step that runs again elsewhere is an ad hoc script, with a recipe only if later issues run it again (flow-packs-8/1) ([3de9ff6](https://github.com/jawache/flow-packs/commit/3de9ff66ee64e3fca09ec4f6bae4ce67b6b20db9))
+
+### Bug Fixes
+
+* **justfile:** the tools-folder breadcrumb says all three lines, one instruction to a clause (flow-packs-8/1) ([c01365b](https://github.com/jawache/flow-packs/commit/c01365b0427e58b5c9b9c2b5534930cad1888c94))
 ## [0.1.5](https://github.com/jawache/flow-packs/compare/v0.1.4...v0.1.5) (2026-12-10)
 
 ### Features
