@@ -123,7 +123,7 @@ A guardrail. It reminds a session in the [main checkout](./glossary.md#main-chec
 - **Reads** three things:
   - `base:` in `work.yml`, for the base branch;
   - git, for whether the session's folder is the main checkout;
-  - git, for the commits the base branch has and `origin/<base>` does not. It never fetches.
+  - git, for the commits the base branch has and `origin/<base>` does not.
 
 ### When it holds
 
@@ -134,13 +134,15 @@ It holds the turn when both are true:
 
 It holds once for each turn. flow lets the session's next hand-back through.
 
-It pushes nothing. The session pushes, asks you, or hands back.
+It pushes nothing.
 
 ### What the agent reads when held
 
 ```text
-A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin <base>`, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.
+A reminder: this is the main checkout, and its base branch has commits that are not pushed to GitHub. Every worktree is cut from GitHub. Push them if you need to, with `git push origin` and the branch named below, and never force. If you are not sure, or you need permission, ask the human. Otherwise hand back again.
 ```
+
+One line under it names the branch and the count, such as `main is 2 commits ahead of origin/main`.
 
 ### Examples
 
